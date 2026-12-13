@@ -74,7 +74,7 @@ resource "aws_lb_listener" "https" {
 resource "aws_route53_record" "tooling" {
   count   = var.manage_dns ? 1 : 0
   zone_id = var.zone_id
-  name    = "${var.subdomain1}.${var.zone_name}"
+  name    = var.tooling_hostname
   type    = "A"
   alias {
     name                   = aws_lb.load_balancer.dns_name
@@ -85,7 +85,7 @@ resource "aws_route53_record" "tooling" {
 resource "aws_route53_record" "wordpress" {
   count   = var.manage_dns ? 1 : 0
   zone_id = var.zone_id
-  name    = "${var.subdomain2}.${var.zone_name}"
+  name    = var.wordpress_hostname
   type    = "A"
   alias {
     name                   = aws_lb.load_balancer.dns_name

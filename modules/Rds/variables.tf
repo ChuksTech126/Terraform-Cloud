@@ -26,12 +26,7 @@ variable "subnet_ids" {
   type = list(string)
 }
 
-variable "password" {
-  type      = string
-  sensitive = true
-}
-
 variable "environment" {
-  type = string
+  type        = string
   description = "the environment"
 }

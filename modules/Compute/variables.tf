@@ -2,6 +2,11 @@ variable "ami_id" {
   type = string
 }
 
+variable "enable_bastion" {
+  type    = bool
+  default = false
+}
+
 variable "instance_type" {
   type    = string
   default = "t3.micro"
@@ -12,7 +17,13 @@ variable "security_group" {
 }
 
 variable "keypair" {
-  type = string
+  type    = string
+  default = null
+}
+
+variable "user_data" {
+  type    = string
+  default = ""
 }
 
 variable "subnet_id" {
@@ -20,6 +31,11 @@ variable "subnet_id" {
 }
 
 variable "environment" {
-  type = string
+  type        = string
   description = "the environment"
+}
+
+variable "instance_profile_name" {
+  type    = string
+  default = null
 }

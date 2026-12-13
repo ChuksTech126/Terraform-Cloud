@@ -31,10 +31,6 @@ variable "zone_id" {
   default = null
 }
 
-variable "zone_name" {
-  type = string
-}
-
 variable "health_check_path" {
   type    = string
   default = "/"
@@ -48,16 +44,24 @@ variable "health_check_matcher" {
 variable "manage_dns" {
   type    = bool
   default = true
+  validation {
+    condition = !var.manage_dns || (
+      var.zone_id != null &&
+      var.tooling_hostname != null &&
+      var.wordpress_hostname != null
+    )
+    error_message = "Set zone_id, tooling_hostname, and wordpress_hostname when manage_dns is enabled."
+  }
 }
 
-variable "subdomain1" {
+variable "tooling_hostname" {
   type    = string
-  default = "tooling"
+  default = null
 }
 
-variable "subdomain2" {
+variable "wordpress_hostname" {
   type    = string
-  default = "wordpress"
+  default = null
 }
 variable "enable_https" {
   type    = bool
@@ -65,6 +69,6 @@ variable "enable_https" {
 }
 
 variable "environment" {
-  type = string
+  type        = string
   description = "the environment"
 }

@@ -34,7 +34,7 @@ resource "aws_security_group" "bastion_SG" {
   }
 
   dynamic "ingress" {
-    for_each = length(var.bastion_admin_cidrs) > 0 ? [22] : []
+    for_each = var.enable_bastion && length(var.bastion_admin_cidrs) > 0 ? [22] : []
 
     content {
       from_port   = 22
@@ -70,6 +70,17 @@ resource "aws_security_group" "nginx_SG" {
       protocol        = "tcp"
       security_groups = [aws_security_group.ext_SG.id]
 
+    }
+  }
+
+  dynamic "ingress" {
+    for_each = var.enable_bastion ? [22] : []
+
+    content {
+      from_port       = ingress.value
+      to_port         = ingress.value
+      protocol        = "tcp"
+      security_groups = [aws_security_group.bastion_SG.id]
     }
   }
 
@@ -128,6 +139,17 @@ resource "aws_security_group" "webserver_SG" {
     }
   }
 
+  dynamic "ingress" {
+    for_each = var.enable_bastion ? [22] : []
+
+    content {
+      from_port       = ingress.value
+      to_port         = ingress.value
+      protocol        = "tcp"
+      security_groups = [aws_security_group.bastion_SG.id]
+    }
+  }
+
   egress {
     from_port   = 0
     to_port     = 0
@@ -152,6 +174,17 @@ resource "aws_security_group" "data_SG" {
       protocol        = "tcp"
       security_groups = [aws_security_group.webserver_SG.id]
 
+    }
+  }
+
+  dynamic "ingress" {
+    for_each = var.enable_bastion ? var.data : []
+
+    content {
+      from_port       = ingress.value
+      to_port         = ingress.value
+      protocol        = "tcp"
+      security_groups = [aws_security_group.bastion_SG.id]
     }
   }
 
@@ -180,6 +213,17 @@ resource "aws_security_group" "efs_SG" {
       protocol        = "tcp"
       security_groups = [aws_security_group.webserver_SG.id]
 
+    }
+  }
+
+  dynamic "ingress" {
+    for_each = var.enable_bastion ? var.efs : []
+
+    content {
+      from_port       = ingress.value
+      to_port         = ingress.value
+      protocol        = "tcp"
+      security_groups = [aws_security_group.bastion_SG.id]
     }
   }
 

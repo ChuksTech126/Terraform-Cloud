@@ -22,12 +22,17 @@ variable "bastion_admin_cidrs" {
   type = list(string)
 }
 
+variable "enable_bastion" {
+  type    = bool
+  default = false
+}
+
 variable "name_prefix" {
   type    = string
   default = ""
 }
 
 variable "environment" {
-  type = string
+  type        = string
   description = "the environment"
 }

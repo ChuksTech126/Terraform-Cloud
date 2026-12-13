@@ -6,6 +6,13 @@ resource "aws_launch_template" "chuks_lt" {
   vpc_security_group_ids = [var.security_group_id]
   user_data              = var.user_data == "" ? null : base64encode(var.user_data)
 
+  dynamic "iam_instance_profile" {
+    for_each = var.instance_profile_name == null ? [] : [var.instance_profile_name]
+    content {
+      name = iam_instance_profile.value
+    }
+  }
+
   metadata_options {
     http_tokens = "required"
   }

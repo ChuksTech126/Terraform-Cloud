@@ -34,6 +34,11 @@ variable "user_data" {
   default = ""
 }
 
+variable "instance_profile_name" {
+  type    = string
+  default = null
+}
+
 variable "min_size" {
   type    = number
   default = 1
@@ -55,6 +60,6 @@ variable "cpu_target" {
 }
 
 variable "environment" {
-  type = string
+  type        = string
   description = "the environment"
 }

@@ -13,6 +13,44 @@ variable "availability_zone_count" {
   }
 }
 
+variable "asg_capacities" {
+  description = "Per-tier minimum, maximum, and initial desired Auto Scaling Group capacities."
+  type = object({
+    wordpress = object({
+      min_size         = number
+      max_size         = number
+      desired_capacity = number
+    })
+    tooling = object({
+      min_size         = number
+      max_size         = number
+      desired_capacity = number
+    })
+    nginx = object({
+      min_size         = number
+      max_size         = number
+      desired_capacity = number
+    })
+  })
+  default = {
+    wordpress = { min_size = 1, max_size = 3, desired_capacity = 1 }
+    tooling   = { min_size = 1, max_size = 2, desired_capacity = 1 }
+    nginx     = { min_size = 1, max_size = 2, desired_capacity = 1 }
+  }
+  validation {
+    condition = alltrue([
+      for capacity in values(var.asg_capacities) :
+      capacity.min_size >= 0 &&
+      capacity.min_size <= capacity.desired_capacity &&
+      capacity.desired_capacity <= capacity.max_size &&
+      floor(capacity.min_size) == capacity.min_size &&
+      floor(capacity.desired_capacity) == capacity.desired_capacity &&
+      floor(capacity.max_size) == capacity.max_size
+    ])
+    error_message = "Each ASG capacity must use whole numbers satisfying 0 <= min_size <= desired_capacity <= max_size."
+  }
+}
+
 variable "aws_region" {
   type    = string
   default = "eu-north-1"
@@ -59,11 +97,6 @@ variable "rds" {
 
 variable "rds_port" {
   type = number
-}
-
-variable "password" {
-  type      = string
-  sensitive = true
 }
 
 variable "rds_identifier" {
@@ -164,6 +197,63 @@ variable "ext_ingress" {
 variable "domain_name" {
   type    = string
   default = "chuksapp.online"
+}
+
+variable "application_hostnames" {
+  description = "Public DNS names for the WordPress and Tooling applications."
+  type = object({
+    wordpress = string
+    tooling   = string
+  })
+  default = {
+    wordpress = "wordpress.chuksapp.online"
+    tooling   = "tooling.chuksapp.online"
+  }
+  validation {
+    condition = lower(trimspace(var.application_hostnames.wordpress)) != lower(trimspace(var.application_hostnames.tooling)) && alltrue([
+      for hostname in [
+        var.application_hostnames.wordpress,
+        var.application_hostnames.tooling
+      ] :
+      hostname == trimspace(hostname) &&
+      can(regex(
+        "^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$",
+        hostname
+      )) &&
+      endswith(lower(trimspace(hostname)), ".${lower(var.domain_name)}")
+    ])
+    error_message = "WordPress and Tooling hostnames must be distinct names beneath domain_name."
+  }
+}
+
+variable "wordpress_version" {
+  description = "Exact WordPress release installed by the bootstrap script."
+  type        = string
+  default     = "7.2"
+  validation {
+    condition     = can(regex("^[0-9]+[.][0-9]+([.][0-9]+)?$", var.wordpress_version))
+    error_message = "wordpress_version must be an exact numeric release such as 7.2 or 7.2.1."
+  }
+}
+
+variable "wordpress_sha256" {
+  description = "SHA-256 checksum for the selected WordPress release archive."
+  type        = string
+  default     = "acacf7a3a824549863e0815ad0f6b2733af8e57483957d44144bf1ba0fa8fc40"
+  validation {
+    condition     = can(regex("^[0-9a-f]{64}$", var.wordpress_sha256))
+    error_message = "wordpress_sha256 must be a 64-character lowercase SHA-256 digest."
+  }
+}
+
+variable "tooling_git_ref" {
+  description = "Immutable 40-character commit used to build the Tooling EFS contents."
+  type        = string
+  default     = "c201c3afc987ffbcdf42b0bc2f214ae2e5d932f6"
+  validation {
+    condition     = can(regex("^[0-9a-f]{40}$", var.tooling_git_ref))
+    error_message = "tooling_git_ref must be a full lowercase 40-character Git commit SHA."
+  }
 }
 
 variable "environment" {

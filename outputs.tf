@@ -35,12 +35,29 @@ output "root_db_id" {
   value = module.rds.db_id
 }
 
+output "rds_master_user_secret_arn" {
+  value     = module.rds.master_user_secret_arn
+  sensitive = true
+}
+
+output "wordpress_db_secret_arn" {
+  value = aws_secretsmanager_secret.wordpress_db.arn
+}
+
+output "tooling_db_secret_arn" {
+  value = aws_secretsmanager_secret.tooling_db.arn
+}
+
 output "ami_id" {
   value = data.aws_ami.ami.id
 }
 
 output "root_aws_bastion" {
   value = module.bastion_instance.aws_bastion
+}
+
+output "root_bastion_public_ip" {
+  value = module.bastion_instance.public_ip
 }
 
 output "zone_id" {

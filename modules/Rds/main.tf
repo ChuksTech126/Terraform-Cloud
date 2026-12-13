@@ -15,25 +15,24 @@ resource "aws_kms_alias" "chuks_alias" {
 
 resource "aws_db_subnet_group" "chuks_db_subnet" {
   subnet_ids = var.subnet_ids
-  name       = "${var.environment}-chuks-db-subnet-group"
+  name       = "${var.environment}-chuks-db-subnet-group-tf"
 }
 
 
 resource "aws_db_instance" "chuks_db" {
-  identifier          = var.identifier
-  engine              = var.rds
-  engine_version      = 8.4
-  allocated_storage   = 20
-  storage_type        = "gp3"
-  instance_class      = "db.t3.micro"
-  publicly_accessible = false
-  port                = var.rds_port
-  username            = "Chuks"
-  password_wo         = var.password
-  password_wo_version = 1
-  storage_encrypted   = true
-  kms_key_id          = aws_kms_key.chuks_kms.arn
-  deletion_protection = false
+  identifier                  = var.identifier
+  engine                      = var.rds
+  engine_version              = 8.4
+  allocated_storage           = 20
+  storage_type                = "gp3"
+  instance_class              = "db.t3.micro"
+  publicly_accessible         = false
+  port                        = var.rds_port
+  username                    = "Chuks"
+  manage_master_user_password = true
+  storage_encrypted           = true
+  kms_key_id                  = aws_kms_key.chuks_kms.arn
+  deletion_protection         = false
   tags = {
     Name = "${var.environment} - chuks-db"
   }

@@ -25,3 +25,8 @@ output "endpoint" {
 output "port" {
   value = aws_db_instance.chuks_db.port
 }
+
+output "master_user_secret_arn" {
+  value     = aws_db_instance.chuks_db.master_user_secret[0].secret_arn
+  sensitive = true
+}
