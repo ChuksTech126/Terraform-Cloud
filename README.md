@@ -28,8 +28,7 @@ The project was implemented in stages:
    terraform workspace select dev
    terraform workspace list
    ```
-   ![Terraform workspaces created for environment isolation](images/workspaces.png)
-
+  
    The development configuration was then applied with both shared and environment-specific values:
 
    ```hcl

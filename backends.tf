@@ -1,12 +1,10 @@
 terraform {
-  cloud {
-    organization = "Chuks_Tech"
-
-    workspaces {
-      name = "cloud-migration"
-    }
+  backend "s3" {
+    bucket = "chukstech126-terraform-state-eu-north-1"
+    key    = "terraform.tfstate"
+    region = "eu-north-1"
+    use_lockfile = true
   }
-
   required_version = "~> 1.14"
 
   required_providers {
