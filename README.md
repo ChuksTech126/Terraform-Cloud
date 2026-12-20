@@ -1,6 +1,6 @@
 # Multi-Environment AWS Web Platform Built with Terraform
 
-I designed and built a modular AWS platform that deploys a WordPress website and a separate internal tooling application. Terraform root and child modules provision the network, traffic flow, compute, storage, database, and security layers. Separate `default` and `dev` workspaces keep the deployments isolated.
+I designed and built a modular AWS platform that deploys a WordPress website and a separate internal tooling application. Terraform root and child modules provision the network, traffic flow, compute, storage, database, and security layers. Separate `default`  workspace keep the deployments isolated.
 
 ## What I built
 
