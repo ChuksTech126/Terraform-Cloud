@@ -9,7 +9,7 @@ I designed and built a modular AWS platform that deploys a WordPress website and
 - **Application tiers:** launch templates and Auto Scaling Groups run WordPress, tooling, and Nginx on Amazon Linux in the appropriate subnets.
 - **Persistent data:** encrypted EFS filesystems and separate access points provide shared application files; private RDS MySQL instances store application data.
 - **Security controls:** tier-specific security groups, IMDSv2, Secrets Manager credentials, scoped EC2 roles, KMS encryption, and an optional bastion restricted to administrator CIDRs.
-- **Operations:** reusable Terraform modules, environment-specific variables, health checks, bounded bootstrap retries, and an encrypted S3 backend with state locking.
+- **Operations:** reusable Terraform modules, environment-specific variables, health checks, bounded bootstrap retries, and HCP Terraform Cloud remote state.
 
 ## Deployment progression: from default to development
 
@@ -47,7 +47,7 @@ The project was implemented in stages:
   ![](images/dev-tfvars-plan.png)
   ![](images/dev-tf-vars-apply.png)
 
-   This created the additional `dev-*` resources shown in the AWS console. The `dev.tfvars` file supplies the development environment name, VPC CIDR override, application bucket name, RDS identifier, KMS alias, and final snapshot identifier.
+   This created the additional `dev-*` resources shown in the AWS console. The `dev.tfvars` file supplies the development environment name, VPC CIDR override, RDS identifier, KMS alias, and final snapshot identifier.
 
 
 Terraform configures these public hostnames:
@@ -127,16 +127,13 @@ The WordPress screenshot records the `CHUKS_LEARNING_PLATFORM` site at the time 
 | ACM | Provides the public TLS certificate |
 | Route 53 | Hosts DNS records and ACM validation records |
 | Security groups | Enforce least-privilege network traffic |
-| S3 | Separate application artifact and Terraform state buckets |
-
 ## Repository layout
 
 ```text
 .
-|-- Main.tf                 # Root module composition and S3 bucket
+|-- Main.tf                 # Root module composition
 |-- acm.tf                  # ACM certificate and DNS validation
-|-- backends.tf             # Terraform and S3 backend configuration
-|-- backend-infrastructure/ # Independently managed, protected state bucket
+|-- backends.tf             # HCP Terraform Cloud and provider configuration
 |-- data.tf                 # Amazon Linux AMI and public hosted-zone lookups
 |-- dev.tfvars              # Development environment overrides
 |-- terraform.tfvars        # Common infrastructure values
@@ -315,11 +312,12 @@ You need the following before deploying:
 
 1. **Terraform 1.14.x**
 2. **AWS CLI**, configured with credentials that can create the resources in this project
-3. **AWS account permissions** for EC2, VPC, ELB, ASG, RDS, EFS, KMS, ACM, Route 53, IAM, Secrets Manager, and S3
+3. **AWS account permissions** for EC2, VPC, ELB, ASG, RDS, EFS, KMS, ACM, Route 53, IAM, and Secrets Manager
 4. An EC2 key pair in the selected AWS region
 5. A public Route 53 hosted zone for `chuksapp.online`
-6. AWS permissions to create the dedicated Terraform state bucket
-7. Network access to the AWS region and GitHub scripts needed during bootstrapping
+6. Access to the HCP Terraform organization and workspaces configured in `backends.tf`
+7. AWS credentials configured for the HCP Terraform workspace(s)
+8. Network access to the AWS region and GitHub scripts needed during bootstrapping
 
 Confirm your AWS identity and region:
 
@@ -344,27 +342,14 @@ On Windows, keep the downloaded key file in a secure location.
 
 The project looks up `chuksapp.online` as a public hosted zone. It must already exist in Route 53 and its nameservers must be configured with the domain registrar.
 
-#### Terraform state bucket
+#### HCP Terraform Cloud
 
-The state bucket is owned by the independent `backend-infrastructure/` Terraform configuration, not by the application root module. It is named `chukstech126-terraform-state-eu-north-1`, has versioning, server-side encryption, public access blocking, a TLS-only bucket policy, and `prevent_destroy`. The root application configuration refers to it in `backends.tf`; `Main.tf` separately manages the application artifact bucket named by `bucket_name`.
+The root configuration uses the `chuks` HCP Terraform organization and selects workspaces tagged `chuks-aws-platform`. Create or tag the `default` and `dev` workspaces accordingly, and configure AWS credentials for those workspaces before running Terraform.
 
-Bootstrap the bucket before initializing the application root. The bootstrap configuration intentionally uses local state because it is responsible for creating the remote state bucket. Keep that local bootstrap state backed up securely; do not destroy this configuration or its state:
-
-```bash
-cd backend-infrastructure
-terraform init
-terraform plan
-terraform apply
-cd ..
-```
-
-S3 bucket names are globally unique. If the configured name is unavailable, choose an available name and update it consistently in `backend-infrastructure/main.tf` and `backends.tf` before applying either configuration.
-
-#### Migrating the existing backend
-
-The previous backend and the default application bucket both used `chuks-bucket-new`. First apply the independent bootstrap configuration above, then migrate the existing root state to the new bucket:
+Authenticate and migrate existing workspace state to HCP Terraform Cloud:
 
 ```bash
+terraform login
 terraform init -migrate-state
 terraform workspace list
 terraform workspace select default
@@ -373,7 +358,7 @@ terraform workspace select dev
 terraform state list
 ```
 
-Confirm Terraform copied the existing workspace states and that both workspaces can read their state before planning or applying any application changes. Do not delete the old bucket during migration: it remains the default environment's application bucket, while future state lives in the separate backend bucket. Terraform's migration copies state; it does not destroy application resources.
+Confirm both workspaces can read their state before planning or applying changes. The migration transfers Terraform state; it does not destroy AWS resources. The first plan detaches the former application bucket resources without deleting them. Existing S3 buckets are retained and no longer managed by this configuration.
 
 ## Configuration
 
@@ -385,7 +370,6 @@ The configuration is split across `terraform.tfvars` and `dev.tfvars`.
 
 - Development environment name
 - Development VPC override
-- Development application bucket name
 - Development RDS identifier
 - Development KMS alias
 - Development final snapshot identifier
@@ -458,7 +442,6 @@ Deploy it:
 terraform apply -var-file="terraform.tfvars" -var-file="dev.tfvars"
 ```
 
-`terraform.tfvars` and `dev.tfvars` set application artifact bucket names. Neither bucket is used for Terraform state; the backend uses the separate bucket configured in `backends.tf`.
 
 ### Deployment order
 
@@ -472,7 +455,6 @@ Terraform uses module dependencies and resource references to create the environ
 6. Internal and external load balancers
 7. Launch templates and Auto Scaling Groups
 8. Bastion instance
-9. S3 artifact bucket
 
 Instance bootstrap scripts configure packages and application state after EC2 starts.
 
@@ -689,17 +671,9 @@ The HTTP checks should report a 301 redirect whose destination uses `https://`. 
 
 ## State management
 
-Terraform state is configured with:
+Terraform state is stored remotely in HCP Terraform Cloud. Workspace access controls and HCP Terraform's state management replace the S3 state bucket and S3 locking configuration. State can contain sensitive values, so restrict HCP organization and workspace access.
 
-- S3 backend in `eu-north-1`
-- Dedicated bucket `chukstech126-terraform-state-eu-north-1`, managed separately from application environments
-- State key `terraform.tfstate`
-- Native S3 state locking
-- AES256 encryption
-
-![S3 buckets for Terraform state and application artifacts](images/s3.png)
-
-Terraform state is a critical infrastructure asset: it maps Terraform resource addresses to real AWS resource identities and records attributes needed to plan safe changes. Losing or corrupting it can leave live infrastructure unmanaged, cause Terraform to propose duplicate resources or destructive replacements, and complicate recovery. State can also contain sensitive values. Protect the bucket with restricted IAM access, versioning, encryption, and locking; never delete or edit state objects manually. Keep the backend infrastructure outside application workspaces and never run its destroy operation as part of environment cleanup.
+The former application-bucket resources are detached from Terraform state with `destroy = false`; they remain in AWS and are not deleted. The retired state-bucket configuration has also been removed from the repository, but its AWS bucket is left untouched.
 
 Useful state commands:
 
@@ -713,7 +687,6 @@ terraform output
 
 The root module outputs IDs and references for resources such as:
 
-- S3 bucket ARN
 - VPC ID
 - Security-group IDs
 - RDS database ID
@@ -729,7 +702,7 @@ terraform output
 
 ## Verification
 
-The included screenshots document resources created during deployment, including the WordPress site, VPC security boundaries, load balancers, target groups, launch templates, EC2 instances, Auto Scaling Groups, and S3 buckets. Screenshots are point-in-time evidence; check live AWS health before relying on an endpoint.
+The included screenshots document resources created during deployment, including the WordPress site, VPC security boundaries, load balancers, target groups, launch templates, and EC2 instances. Screenshots are point-in-time evidence; check live AWS health before relying on an endpoint.
 
 Use these additional AWS and browser checks after deployment:
 
@@ -757,7 +730,7 @@ Before destroying, review the plan and consider that RDS:
 - Creates a final snapshot when deleted
 - Uses `skip_final_snapshot = false`
 
-Destroying an application environment does not destroy the dedicated state bucket: it is managed independently in `backend-infrastructure/` and protected by `prevent_destroy`. Retain the state bucket and its version history for as long as any environment state may be needed. The Route 53 hosted zone is also managed separately.
+Terraform state remains in HCP Terraform Cloud when an application environment is destroyed. Existing S3 buckets are no longer managed by this configuration and are not destroyed by it. The Route 53 hosted zone is also managed separately.
 
 ## Security considerations
 
@@ -769,13 +742,13 @@ Destroying an application environment does not destroy the dedicated state bucke
 - Enable CloudTrail and infrastructure logging.
 - Keep bootstrap user data limited to secret references and use IAM roles for EC2 access.
 - Use remote CI/CD service credentials instead of local AWS access keys.
-- Review S3 bucket policies and public-access settings regularly.
+- Restrict access to HCP Terraform workspaces because state contains sensitive values.
 
 ## Troubleshooting
 
-### `bucket` does not exist during init
+### HCP Terraform workspace cannot be selected
 
-Apply `backend-infrastructure/` before initializing the root configuration. If bucket creation fails because the name is already in use, choose a globally unique name and update both the bootstrap configuration and `backends.tf` to match.
+Confirm that the workspace exists in the `chuks` organization and has the `chuks-aws-platform` tag configured in `backends.tf`. Also confirm that Terraform CLI is authenticated with `terraform login`.
 
 ### Route 53 hosted zone not found
 

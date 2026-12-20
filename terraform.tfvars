@@ -1,5 +1,4 @@
 aws_region              = "eu-north-1"
-bucket_name             = "chuks-bucket-new"
 vpc_cidr                = "172.16.10.0/24"
 availability_zone_count = 2
 application_hostnames = {

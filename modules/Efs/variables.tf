@@ -30,6 +30,6 @@ variable "access_points" {
 }
 
 variable "environment" {
-  type = string
+  type        = string
   description = "the environment"
 }

@@ -56,11 +56,6 @@ variable "aws_region" {
   default = "eu-north-1"
 }
 
-variable "bucket_name" {
-  type    = string
-  default = "chuks-bucket-new"
-}
-
 variable "bastion_admin_cidrs" {
   type = list(string)
 }

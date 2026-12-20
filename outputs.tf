@@ -1,8 +1,3 @@
-output "s3_arn" {
-  value = aws_s3_bucket.chuks_new_bucket.arn
-}
-
-
 output "root_vpc_id" {
   value = module.Networking.vpc_id
 }

@@ -33,7 +33,7 @@ retry() {
 retry "Amazon Linux package update" dnf upgrade -y
 retry "WordPress dependency installation" dnf install -y \
     httpd php php-fpm php-mysqli php-json mariadb105 amazon-efs-utils \
-    tar awscli-2 jq python3 util-linux
+    tar awscli-2 jq python3 util-linux curl-minimal openssl
 
 app_dir="/var/www/html/wordpress"
 mkdir -p "$app_dir"

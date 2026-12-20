@@ -7,3 +7,4 @@ crash.log
 backend.hcl
 errored.tfstate
 .vscode/
+images/

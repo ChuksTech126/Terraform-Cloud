@@ -1,53 +1,41 @@
-resource "aws_s3_bucket" "chuks_new_bucket" {
-  bucket = var.bucket_name
-}
+removed {
+  from = aws_s3_bucket.chuks_new_bucket
 
-resource "aws_s3_bucket_versioning" "chuks_bucket_versioning" {
-  bucket = aws_s3_bucket.chuks_new_bucket.id
-  versioning_configuration {
-    status = "Enabled"
+  lifecycle {
+    destroy = false
   }
 }
 
-resource "aws_s3_bucket_server_side_encryption_configuration" "chuks_bucket_encrypt" {
-  bucket = aws_s3_bucket.chuks_new_bucket.id
+removed {
+  from = aws_s3_bucket_versioning.chuks_bucket_versioning
 
-  rule {
-    apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
-    }
+  lifecycle {
+    destroy = false
   }
 }
 
-resource "aws_s3_bucket_public_access_block" "public_blocked" {
-  bucket = aws_s3_bucket.chuks_new_bucket.id
+removed {
+  from = aws_s3_bucket_server_side_encryption_configuration.chuks_bucket_encrypt
 
-  ignore_public_acls      = true
-  block_public_acls       = true
-  block_public_policy     = true
-  restrict_public_buckets = true
+  lifecycle {
+    destroy = false
+  }
 }
 
-resource "aws_s3_bucket_policy" "require_tls" {
-  bucket = aws_s3_bucket.chuks_new_bucket.id
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Sid       = "DenyInsecureTransport"
-      Effect    = "Deny"
-      Principal = "*"
-      Action    = "s3:*"
-      Resource = [
-        aws_s3_bucket.chuks_new_bucket.arn,
-        "${aws_s3_bucket.chuks_new_bucket.arn}/*"
-      ]
-      Condition = {
-        Bool = {
-          "aws:SecureTransport" = "false"
-        }
-      }
-    }]
-  })
+removed {
+  from = aws_s3_bucket_public_access_block.public_blocked
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = aws_s3_bucket_policy.require_tls
+
+  lifecycle {
+    destroy = false
+  }
 }
 
 moved {

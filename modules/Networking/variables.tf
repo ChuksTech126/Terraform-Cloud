@@ -13,6 +13,6 @@ variable "availability_zone_count" {
 }
 
 variable "environment" {
-  type = string
+  type        = string
   description = "the environment"
 }
