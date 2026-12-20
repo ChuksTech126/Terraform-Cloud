@@ -8,8 +8,3 @@ backend.hcl
 errored.tfstate
 .vscode/
 images/
-scripts/nginx.pkr.hcl
-scripts/bastion.pkr.hcl
-scripts/tooling.pkr.hcl
-scripts/wordpress.pkr.hcl
-README.md

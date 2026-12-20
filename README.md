@@ -11,7 +11,7 @@ I designed and built a modular AWS platform that deploys a WordPress website and
 - **Security controls:** tier-specific security groups, IMDSv2, Secrets Manager credentials, scoped EC2 roles, KMS encryption, and an optional bastion restricted to administrator CIDRs.
 - **Operations:** reusable Terraform modules, environment-specific variables, health checks, bounded bootstrap retries, and HCP Terraform Cloud remote state.
 
-## Deployment progression: from default to development
+## Deployment progression: from default to development  
 
 The project was implemented in stages:
 
