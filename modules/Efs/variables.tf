@@ -2,6 +2,9 @@ variable "subnet_ids" {
   type = list(string)
 }
 
+variable "mount_target_count" {
+  type = number
+}
 
 variable "name" {
   type = string

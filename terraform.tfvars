@@ -30,3 +30,4 @@ alb_type            = "application"
 keypair             = "pro18"
 enable_bastion      = true
 bastion_admin_cidrs = ["102.89.82.199/32"]
+environment = "dev"

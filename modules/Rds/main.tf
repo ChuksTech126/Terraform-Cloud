@@ -1,5 +1,5 @@
 resource "aws_kms_key" "chuks_kms" {
-  deletion_window_in_days = 7
+  deletion_window_in_days = 30
   enable_key_rotation     = true
   tags = {
     Name = "${var.environment} - chuks-kms"
@@ -22,7 +22,7 @@ resource "aws_db_subnet_group" "chuks_db_subnet" {
 resource "aws_db_instance" "chuks_db" {
   identifier                  = var.identifier
   engine                      = var.rds
-  engine_version              = 8.4
+  engine_version              = "8.4.13"
   allocated_storage           = 20
   storage_type                = "gp3"
   instance_class              = "db.t3.micro"

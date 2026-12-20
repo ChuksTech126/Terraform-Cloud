@@ -9,7 +9,7 @@ resource "aws_efs_file_system" "chuks_efs" {
 }
 
 resource "aws_efs_mount_target" "chuks_mount_target" {
-  count           = length(var.subnet_ids)
+  count           = var.mount_target_count
   file_system_id  = aws_efs_file_system.chuks_efs.id
   subnet_id       = var.subnet_ids[count.index]
   security_groups = [var.security_group]

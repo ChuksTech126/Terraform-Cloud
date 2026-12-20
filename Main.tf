@@ -232,14 +232,15 @@ module "rds" {
 
 module "efs" {
 
-  source         = "./modules/Efs"
-  name           = var.efs_name
-  security_group = module.Security_group.efs_id
-  subnet_ids     = module.Networking.subnet_ids
-  kms_key_arn    = module.rds.key_arn
-  kms_key_id     = module.rds.key_id
-  access_points  = var.access_points
-  environment    = var.environment
+  source             = "./modules/Efs"
+  name               = var.efs_name
+  security_group     = module.Security_group.efs_id
+  subnet_ids         = module.Networking.subnet_ids
+  mount_target_count = var.availability_zone_count
+  kms_key_arn        = module.rds.key_arn
+  kms_key_id         = module.rds.key_id
+  access_points      = var.access_points
+  environment        = var.environment
 }
 
 module "wordpress_int_lb" {
