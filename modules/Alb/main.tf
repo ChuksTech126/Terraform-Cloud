@@ -1,5 +1,5 @@
 resource "aws_lb" "load_balancer" {
-  name = substr("${var.environment}-${var.name}-lb", 0, 32)
+  name = substr("${var.environment}-${var.name}-lb", 0, 31)
   tags = {
     Name = "${var.environment}-${var.name}-alb"
   }
@@ -11,7 +11,7 @@ resource "aws_lb" "load_balancer" {
 
 
 resource "aws_lb_target_group" "target_group" {
-  name     = substr("${var.environment}-${var.name}-tg", 0, 32)
+  name     = substr("${var.environment}-${var.name}-tg", 0, 31)
   protocol = "HTTP"
   port     = 80
   vpc_id   = var.vpc_id
