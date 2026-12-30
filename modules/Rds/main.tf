@@ -15,7 +15,7 @@ resource "aws_kms_alias" "chuks_alias" {
 
 resource "aws_db_subnet_group" "chuks_db_subnet" {
   subnet_ids = var.subnet_ids
-  name       = "${var.environment}-chuks-db-subnet-group-tf"
+  name       = lower("${var.environment}-chuks-db-subnet-group-tf")
 }
 
 

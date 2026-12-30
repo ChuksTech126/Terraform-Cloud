@@ -255,7 +255,7 @@ module "efs" {
 
 module "wordpress_int_lb" {
   source               = "./modules/Alb"
-  name                 = "wordpress-int-lb"
+  name                 = "wordpress-int"
   alb_type             = var.alb_type
   internal             = true
   security_group       = module.Security_group.int_lb_SG_id
@@ -269,7 +269,7 @@ module "wordpress_int_lb" {
 
 module "tooling_int_lb" {
   source            = "./modules/Alb"
-  name              = "tooling-int-lb"
+  name              = "tooling-int"
   alb_type          = var.alb_type
   internal          = true
   security_group    = module.Security_group.int_lb_SG_id
