@@ -20,7 +20,7 @@ resource "aws_db_subnet_group" "chuks_db_subnet" {
 
 
 resource "aws_db_instance" "chuks_db" {
-  identifier                  = var.identifier
+  identifier                  = "${var.identifier}-${var.environment}"
   engine                      = var.rds
   engine_version              = "8.4.13"
   allocated_storage           = 20
