@@ -50,6 +50,16 @@ moved {
 
 locals {
   external_ingress_ports = [80, 443]
+  environment            = var.environment != null ? var.environment : terraform.workspace
+  environment_slug       = replace(lower(local.environment), "_", "-")
+  hostname_prefix        = local.environment_slug == "default" ? "" : "${local.environment_slug}-"
+  application_hostnames = var.application_hostnames != null ? var.application_hostnames : {
+    wordpress = "${local.hostname_prefix}wordpress.${var.domain_name}"
+    tooling   = "${local.hostname_prefix}tooling.${var.domain_name}"
+  }
+  rds_kms_alias = var.rds_kms_alias != null ? var.rds_kms_alias : (
+    local.environment_slug == "default" ? "alias/terraform_key" : "alias/${local.environment_slug}-terraform_key"
+  )
 }
 
 resource "random_password" "wordpress_db" {
@@ -65,7 +75,7 @@ resource "random_password" "tooling_db" {
 }
 
 resource "aws_secretsmanager_secret" "wordpress_db" {
-  name = "${var.environment}/wordpress/database"
+  name = "${local.environment}/wordpress/database"
 }
 
 resource "aws_secretsmanager_secret_version" "wordpress_db" {
@@ -78,7 +88,7 @@ resource "aws_secretsmanager_secret_version" "wordpress_db" {
 }
 
 resource "aws_secretsmanager_secret" "tooling_db" {
-  name = "${var.environment}/tooling/database"
+  name = "${local.environment}/tooling/database"
 }
 
 resource "aws_secretsmanager_secret_version" "tooling_db" {
@@ -91,7 +101,7 @@ resource "aws_secretsmanager_secret_version" "tooling_db" {
 }
 
 resource "aws_iam_role" "wordpress_instance" {
-  name = "${var.environment}-wordpress-instance"
+  name = "${local.environment}-wordpress-instance"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -118,12 +128,12 @@ resource "aws_iam_role_policy" "wordpress_db_secret" {
 }
 
 resource "aws_iam_instance_profile" "wordpress_instance" {
-  name = "${var.environment}-wordpress-instance"
+  name = "${local.environment}-wordpress-instance"
   role = aws_iam_role.wordpress_instance.name
 }
 
 resource "aws_iam_role" "tooling_instance" {
-  name = "${var.environment}-tooling-instance"
+  name = "${local.environment}-tooling-instance"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -151,7 +161,7 @@ resource "aws_iam_role_policy" "tooling_db_secret" {
 
 resource "aws_iam_role" "bastion_instance" {
   count = var.enable_bastion ? 1 : 0
-  name  = "${var.environment}-bastion-instance"
+  name  = "${local.environment}-bastion-instance"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -184,12 +194,12 @@ resource "aws_iam_role_policy" "bastion_database_secrets" {
 
 resource "aws_iam_instance_profile" "bastion_instance" {
   count = var.enable_bastion ? 1 : 0
-  name  = "${var.environment}-bastion-instance"
+  name  = "${local.environment}-bastion-instance"
   role  = aws_iam_role.bastion_instance[0].name
 }
 
 resource "aws_iam_instance_profile" "tooling_instance" {
-  name = "${var.environment}-tooling-instance"
+  name = "${local.environment}-tooling-instance"
   role = aws_iam_role.tooling_instance.name
 }
 
@@ -197,7 +207,7 @@ module "Networking" {
   source                  = "./modules/Networking"
   vpc_cidr                = var.vpc_cidr
   availability_zone_count = var.availability_zone_count
-  environment             = var.environment
+  environment             = local.environment
 }
 
 
@@ -212,7 +222,7 @@ module "Security_group" {
   bastion_admin_cidrs = var.bastion_admin_cidrs
   enable_bastion      = var.enable_bastion
   name_prefix         = var.security_group_prefix
-  environment         = var.environment
+  environment         = local.environment
 }
 
 module "rds" {
@@ -222,11 +232,11 @@ module "rds" {
   rds                       = var.rds
   rds_port                  = var.rds_port
   identifier                = var.rds_identifier
-  kms_alias                 = var.rds_kms_alias
+  kms_alias                 = local.rds_kms_alias
   final_snapshot_identifier = var.rds_final_snapshot_identifier
   subnet_ids                = module.Networking.subnet_ids
   data_SG_id                = module.Security_group.data_SG_id
-  environment               = var.environment
+  environment               = local.environment
 
 }
 
@@ -240,7 +250,7 @@ module "efs" {
   kms_key_arn        = module.rds.key_arn
   kms_key_id         = module.rds.key_id
   access_points      = var.access_points
-  environment        = var.environment
+  environment        = local.environment
 }
 
 module "wordpress_int_lb" {
@@ -254,7 +264,7 @@ module "wordpress_int_lb" {
   zone_id              = data.aws_route53_zone.main.zone_id
   health_check_matcher = "200-399"
   manage_dns           = false
-  environment          = var.environment
+  environment          = local.environment
 }
 
 module "tooling_int_lb" {
@@ -268,7 +278,7 @@ module "tooling_int_lb" {
   zone_id           = data.aws_route53_zone.main.zone_id
   health_check_path = "/login.php"
   manage_dns        = false
-  environment       = var.environment
+  environment       = local.environment
 }
 
 module "ext_lb" {
@@ -283,9 +293,9 @@ module "ext_lb" {
   health_check_path  = "/healthz"
   enable_https       = true
   certificate_arn    = aws_acm_certificate_validation.chuksapp.certificate_arn
-  environment        = var.environment
-  tooling_hostname   = var.application_hostnames.tooling
-  wordpress_hostname = var.application_hostnames.wordpress
+  environment        = local.environment
+  tooling_hostname   = local.application_hostnames.tooling
+  wordpress_hostname = local.application_hostnames.wordpress
 }
 
 module "wordpress_asg" {
@@ -306,14 +316,14 @@ module "wordpress_asg" {
     db_address         = module.rds.address
     db_port            = module.rds.port
     db_secret_arn      = aws_secretsmanager_secret.wordpress_db.arn
-    wordpress_hostname = var.application_hostnames.wordpress
+    wordpress_hostname = local.application_hostnames.wordpress
     wordpress_version  = var.wordpress_version
     wordpress_sha256   = var.wordpress_sha256
   })
   instance_profile_name = aws_iam_instance_profile.wordpress_instance.name
   depends_on            = [aws_iam_role_policy.wordpress_db_secret]
 
-  environment = var.environment
+  environment = local.environment
 }
 
 module "tooling_asg" {
@@ -339,7 +349,7 @@ module "tooling_asg" {
   instance_profile_name = aws_iam_instance_profile.tooling_instance.name
   depends_on            = [aws_iam_role_policy.tooling_db_secret]
 
-  environment = var.environment
+  environment = local.environment
 }
 
 module "nginx_asg" {
@@ -356,11 +366,11 @@ module "nginx_asg" {
   user_data = templatefile("${path.module}/scripts/nginx.sh", {
     wordpress_upstream = module.wordpress_int_lb.dns_name
     tooling_upstream   = module.tooling_int_lb.dns_name
-    wordpress_hostname = var.application_hostnames.wordpress
-    tooling_hostname   = var.application_hostnames.tooling
+    wordpress_hostname = local.application_hostnames.wordpress
+    tooling_hostname   = local.application_hostnames.tooling
   })
 
-  environment = var.environment
+  environment = local.environment
 }
 
 module "bastion_instance" {
@@ -380,6 +390,6 @@ module "bastion_instance" {
     db_port                 = module.rds.port
   })
   instance_profile_name = var.enable_bastion ? aws_iam_instance_profile.bastion_instance[0].name : null
-  environment           = var.environment
+  environment           = local.environment
 }
 

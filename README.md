@@ -365,12 +365,12 @@ The configuration is split across `terraform.tfvars` and `dev.tfvars`.
 
 `terraform.tfvars` contains shared values such as the region, CIDR, subnets, ports, key pair, and load-balancer settings.
 
-`dev.tfvars` contains environment-specific values:
+DNS hostnames and the RDS KMS alias are derived from the selected Terraform workspace, so each environment uses unique names. The `default` workspace uses `wordpress.chuksapp.online`, `tooling.chuksapp.online`, and `alias/terraform_key`; other workspaces prefix their name (for example, `dev-wordpress.chuksapp.online` and `alias/dev-terraform_key`). Set `environment` only when the resource environment should differ from the selected workspace. `application_hostnames` and `rds_kms_alias` can be set to override the generated names.
 
-- Development environment name
+`dev.tfvars` can contain additional environment-specific values such as:
+
 - Development VPC override
 - Development RDS identifier
-- Development KMS alias
 - Development final snapshot identifier
 
 RDS manages its master password in AWS Secrets Manager. Terraform generates separate application passwords and stores them in dedicated WordPress and Tooling Secrets Manager secrets. Keep Terraform state encrypted and restrict access because generated secret values are recorded in state.

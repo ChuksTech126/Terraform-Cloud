@@ -101,7 +101,7 @@ variable "rds_identifier" {
 
 variable "rds_kms_alias" {
   type    = string
-  default = "alias/terraform_key"
+  default = null
 }
 
 variable "rds_final_snapshot_identifier" {
@@ -195,28 +195,27 @@ variable "domain_name" {
 }
 
 variable "application_hostnames" {
-  description = "Public DNS names for the WordPress and Tooling applications."
+  description = "Optional overrides for the environment-specific WordPress and Tooling DNS names."
   type = object({
     wordpress = string
     tooling   = string
   })
-  default = {
-    wordpress = "wordpress.chuksapp.online"
-    tooling   = "tooling.chuksapp.online"
-  }
+  default = null
   validation {
-    condition = lower(trimspace(var.application_hostnames.wordpress)) != lower(trimspace(var.application_hostnames.tooling)) && alltrue([
-      for hostname in [
-        var.application_hostnames.wordpress,
-        var.application_hostnames.tooling
-      ] :
-      hostname == trimspace(hostname) &&
-      can(regex(
-        "^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$",
-        hostname
-      )) &&
-      endswith(lower(trimspace(hostname)), ".${lower(var.domain_name)}")
-    ])
+    condition = var.application_hostnames == null ? true : (
+      lower(trimspace(var.application_hostnames.wordpress)) != lower(trimspace(var.application_hostnames.tooling)) && alltrue([
+        for hostname in [
+          var.application_hostnames.wordpress,
+          var.application_hostnames.tooling
+        ] :
+        hostname == trimspace(hostname) &&
+        can(regex(
+          "^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$",
+          hostname
+        )) &&
+        endswith(lower(trimspace(hostname)), ".${lower(var.domain_name)}")
+      ])
+    )
     error_message = "WordPress and Tooling hostnames must be distinct names beneath domain_name."
   }
 }
@@ -254,4 +253,9 @@ variable "tooling_git_ref" {
 variable "environment" {
   type        = string
   description = "the environment"
+  default     = null
+  validation {
+    condition     = var.environment == null ? true : trimspace(var.environment) != ""
+    error_message = "environment must not be empty when set."
+  }
 }
