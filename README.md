@@ -1,4 +1,4 @@
-# Multi-Environment AWS Web Platform Built with HCP Terraform cloud
+# Multi-Environments AWS Web Platform Built with HCP Terraform cloud
 
 I designed and also built a modular AWS platform that deploys a WordPress website and a separate internal tooling application. Terraform root and child modules provision the network, traffic flow, compute, storage, database, and security layers. Separate `default` and `dev` workspaces keep the deployments isolated.
 
