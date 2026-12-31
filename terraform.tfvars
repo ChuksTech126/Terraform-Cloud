@@ -1,4 +1,5 @@
 aws_region              = "eu-north-1"
+domain_name             = "chuksapp.online"
 vpc_cidr                = "172.16.10.0/24"
 availability_zone_count = 2
 wordpress_version       = "7.2"
