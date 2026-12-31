@@ -15,7 +15,7 @@ I designed and also built a modular AWS platform that deploys a WordPress websit
 
 The project was implemented in stages:
 
-1. **Initial deployment in the Terraform `default` workspace**
+1. **Initial deployment in the Terraform `defaultt` workspace**
 
    The base configuration was applied first using `terraform.tfvars`. This created the default environment's network, RDS and EFS storage, public and private load balancers, launch templates, and application Auto Scaling Groups.
 
