@@ -2,7 +2,7 @@
 
 I designed and also built a modular AWS platform that deploys a WordPress website and a separate internal tooling application. Terraform root and child modules provision the network, traffic flow, compute, storage, database, and security layers. Separate `default` and `dev` workspaces keep the deployments isolated.
 
-## What I built
+## What I built:
 
 - **Network foundation:** a VPC with public and private subnets across two Availability Zones, internet and NAT gateways, route tables, and an Elastic IP.
 - **Web traffic path:** Route 53 and ACM connect public hostnames to an internet-facing ALB. Nginx reverse-proxy instances forward requests to private WordPress and tooling ALBs.
