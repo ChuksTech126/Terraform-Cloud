@@ -13,7 +13,7 @@ I designed and also built a modular AWS platform that deploys a WordPress websit
 
 ## Deployment progression: from default to development  
 
-The project was implemented in stages:
+The project was implemented in stages :
 
 1. **Initial deployment in the Terraform `default` workspace**
 
