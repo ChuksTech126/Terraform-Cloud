@@ -2,7 +2,7 @@ removed {
   from = aws_s3_bucket.chuks_new_bucket
 
   lifecycle {
-    destroy = false
+    destroy = true
   }
 }
 
@@ -10,7 +10,7 @@ removed {
   from = aws_s3_bucket_versioning.chuks_bucket_versioning
 
   lifecycle {
-    destroy = false
+    destroy = true
   }
 }
 
@@ -18,7 +18,7 @@ removed {
   from = aws_s3_bucket_server_side_encryption_configuration.chuks_bucket_encrypt
 
   lifecycle {
-    destroy = false
+    destroy = true
   }
 }
 
@@ -26,7 +26,7 @@ removed {
   from = aws_s3_bucket_public_access_block.public_blocked
 
   lifecycle {
-    destroy = false
+    destroy = true
   }
 }
 
@@ -34,7 +34,7 @@ removed {
   from = aws_s3_bucket_policy.require_tls
 
   lifecycle {
-    destroy = false
+    destroy = true
   }
 }
 
