@@ -27,7 +27,7 @@ efs_name = "chuks-efs"
 
 internal            = true
 internals           = false
-alb_type            = ["application"]
+alb_type            = "application"
 keypair             = "pro18"
 enable_bastion      = true
 bastion_admin_cidrs = ["102.89.82.199/32"]
