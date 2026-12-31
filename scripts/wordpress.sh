@@ -142,7 +142,7 @@ else
             "$downloaded_version" '${wordpress_version}' >&2
         exit 1
     fi
-    cp -a "$work_dir"/. "$app_dir"/
+    cp -r "$work_dir"/. "$app_dir"/
 fi
 
 cat >/etc/httpd/conf.d/wordpress-db.conf <<EOF
