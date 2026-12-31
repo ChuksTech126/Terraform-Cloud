@@ -1,0 +1,7 @@
+---
+# These values are overridden by the playbook or inventory when deploying.
+# They match the DNS names Terraform creates for the internal ALBs.
+wordpress_upstream: "wordpress-int-lb"
+tooling_upstream: "tooling-int-lb"
+wordpress_hostname: "wordpress.chuksapp.online"
+tooling_hostname: "tooling.chuksapp.online"
