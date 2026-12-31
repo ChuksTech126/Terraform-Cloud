@@ -3,7 +3,6 @@ worker_processes auto;
 error_log /var/log/nginx/error.log;
 pid /run/nginx.pid;
 
-# Load dynamic modules. See /usr/share/doc/nginx/README.dynamic.
 include /usr/share/nginx/modules/*.conf;
 
 events {
@@ -23,38 +22,55 @@ http {
     keepalive_timeout   65;
     types_hash_max_size 2048;
 
-    
     default_type        application/octet-stream;
 
-    # Load modular configuration files from the /etc/nginx/conf.d directory.
-    # See http://nginx.org/en/docs/ngx_core_module.html#include
-    # for more information.
     include /etc/nginx/conf.d/*.conf;
 
-     server {
-        listen       80;
-        listen       443 http2 ssl;
-        listen       [::]:443 http2 ssl;
-        root          /var/www/html;
-        server_name  *.david.toolingabby.com;
-        
-        
-     
-        
-        ssl_certificate /etc/ssl/certs/ACS.crt;
-        ssl_certificate_key /etc/ssl/private/ACS.key;
-        ssl_dhparam /etc/ssl/certs/dhparam.pem;
+    server {
+        listen       80 default_server;
+        server_name  _;
 
-      
-        location /healthstatus {
-        access_log off;
-        return 200;
-       }
-    
-         
+        location = /healthz {
+            access_log off;
+            default_type text/plain;
+            return 200 'ok';
+        }
+
         location / {
-            proxy_set_header             Host $host;
-            proxy_pass                   https://internal-ialb-506677692.us-east-1.elb.amazonaws.com/; 
-           }
+            proxy_pass http://{{ wordpress_upstream }};
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
+            proxy_set_header X-Forwarded-External-Proto $http_x_forwarded_proto;
+        }
+    }
+
+    server {
+        listen       80;
+        server_name  {{ wordpress_hostname }};
+
+        location / {
+            proxy_pass http://{{ wordpress_upstream }};
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
+            proxy_set_header X-Forwarded-External-Proto $http_x_forwarded_proto;
+        }
+    }
+
+    server {
+        listen       80;
+        server_name  {{ tooling_hostname }};
+
+        location / {
+            proxy_pass http://{{ tooling_upstream }};
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
+            proxy_set_header X-Forwarded-External-Proto $http_x_forwarded_proto;
+        }
     }
 }
