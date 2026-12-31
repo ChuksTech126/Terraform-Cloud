@@ -139,7 +139,7 @@ elif [ -z "$(find "$app_dir" -mindepth 1 -maxdepth 1 ! -name '.bootstrap.lock' -
         exit 1
     fi
 
-    cp -a "$source_dir"/. "$app_dir"/
+    cp -r "$source_dir"/. "$app_dir"/
     printf '%s\n' "$tooling_git_ref" >"$source_ref_file"
 else
     echo "ERROR: Tooling EFS is non-empty but has no known source revision; refusing to overwrite persistent files" >&2
