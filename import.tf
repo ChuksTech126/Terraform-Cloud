@@ -3,6 +3,11 @@ import {
   id = "alias/terraform_key"
 }
 
+import {
+  to = module.rds.aws_db_instance.chuks_db
+  id = "chuks-db-identifier"
+}
+
 # Restore these secrets from scheduled deletion before applying the imports.
 import {
   to = aws_secretsmanager_secret.wordpress_db
