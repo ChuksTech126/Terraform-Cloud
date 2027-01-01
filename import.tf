@@ -25,9 +25,9 @@ import {
 }
 
 data "aws_secretsmanager_secret" "wordpress_db_existing" {
-  name = "prod/wordpress/database"
+  name = "${var.environment}/wordpress/database"
 }
 
 data "aws_secretsmanager_secret" "tooling_db_existing" {
-  name = "prod/tooling/database"
+  name = "${var.environment}/tooling/database"
 }
