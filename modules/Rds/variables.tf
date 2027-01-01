@@ -1,5 +1,10 @@
 variable "rds" {
   type = string
+
+  validation {
+    condition     = lower(trimspace(trim(var.rds, "\""))) == "mysql"
+    error_message = "rds must be mysql; do not include quote characters in the value."
+  }
 }
 
 variable "rds_port" {

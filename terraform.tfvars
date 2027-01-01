@@ -1,6 +1,5 @@
 aws_region              = "eu-north-1"
 domain_name             = "chuksapp.online"
-environment             = "default"
 vpc_cidr                = "172.16.10.0/24"
 availability_zone_count = 2
 application_hostnames = {
@@ -32,4 +31,4 @@ alb_type            = "application"
 keypair             = "pro18"
 enable_bastion      = true
 bastion_admin_cidrs = ["102.89.82.199/32"]
-environment = "preprod"
+environment         = "preprod"
