@@ -65,7 +65,7 @@ resource "random_password" "tooling_db" {
 }
 
 resource "aws_secretsmanager_secret" "wordpress_db" {
-  name = "${var.environment}/wordpress/database"
+  name = "default/wordpress/database"
 }
 
 resource "aws_secretsmanager_secret_version" "wordpress_db" {
@@ -78,7 +78,7 @@ resource "aws_secretsmanager_secret_version" "wordpress_db" {
 }
 
 resource "aws_secretsmanager_secret" "tooling_db" {
-  name = "${var.environment}/tooling/database"
+  name = "default/tooling/database"
 }
 
 resource "aws_secretsmanager_secret_version" "tooling_db" {
