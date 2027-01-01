@@ -6,12 +6,12 @@ import {
 # Restore these secrets from scheduled deletion before applying the imports.
 import {
   to = aws_secretsmanager_secret.wordpress_db
-  id = "prod/wordpress/database"
+  id = data.aws_secretsmanager_secret.wordpress_db_existing.arn
 }
 
 import {
   to = aws_secretsmanager_secret.tooling_db
-  id = "prod/tooling/database"
+  id = data.aws_secretsmanager_secret.tooling_db_existing.arn
 }
 
 import {
@@ -22,4 +22,12 @@ import {
 import {
   to = module.ext_lb.aws_route53_record.wordpress[0]
   id = "${data.aws_route53_zone.main.zone_id}_wordpress.chuksapp.online_A"
+}
+
+data "aws_secretsmanager_secret" "wordpress_db_existing" {
+  name = "prod/wordpress/database"
+}
+
+data "aws_secretsmanager_secret" "tooling_db_existing" {
+  name = "prod/tooling/database"
 }
