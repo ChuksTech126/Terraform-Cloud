@@ -3,7 +3,7 @@ terraform {
     organization = "Chuks_Tech"
 
     workspaces {
-      name = "preprod-cloud-migration"
+      name = "preprod-Terraform-cloud"
     }
   }
   required_version = "~> 1.14"
