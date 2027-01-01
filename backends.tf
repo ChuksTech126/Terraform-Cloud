@@ -3,7 +3,7 @@ terraform {
     organization = "Chuks_Tech"
 
     workspaces {
-      tags = ["chuks-aws-platform"]
+      name = "dev-Terraform-cloud"
     }
   }
   required_version = "~> 1.14"
