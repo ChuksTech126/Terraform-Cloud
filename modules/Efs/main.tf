@@ -1,10 +1,14 @@
+locals {
+  efs_name = trim(var.name, "\"")
+}
+
 resource "aws_efs_file_system" "chuks_efs" {
-  creation_token = join("-", [var.environment, var.name])
+  creation_token = join("-", [var.environment, local.efs_name])
   encrypted      = true
   kms_key_id     = var.kms_key_arn
 
   tags = {
-    Name = join("-", [var.environment, var.name])
+    Name = join("-", [var.environment, local.efs_name])
   }
 }
 
@@ -35,6 +39,6 @@ resource "aws_efs_access_point" "chuks_efs_access_point" {
   }
 
   tags = {
-    Name = "${var.environment} - ${var.name}-${each.key}"
+    Name = "${var.environment} - ${local.efs_name}-${each.key}"
   }
 }

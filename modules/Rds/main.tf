@@ -21,7 +21,7 @@ resource "aws_db_subnet_group" "chuks_db_subnet" {
 
 resource "aws_db_instance" "chuks_db" {
   identifier                  = var.identifier
-  engine                      = var.rds
+  engine                      = lower(trimspace(trim(var.rds, "\"")))
   engine_version              = "8.4.13"
   allocated_storage           = 20
   storage_type                = "gp3"
