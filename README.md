@@ -1,6 +1,6 @@
 # Multi-Environment AWS Web Platform Built with Terraform
 
-I designed and built a modular AWS platform that deploys a WordPress website and a separate internal tooling application. Terraform root and child modules provision the network, traffic flow, compute, storage, database, and security layers. Separate `default` and `dev` workspaces keep the deployments isolated.
+I designed and built a modular AWS platform that deploys a WordPress website and a separate internal tooling application. Terraform root and child modules provision the network, traffic flow, compute, storage, database, and security layers. The platform is deployed in three environments: `dev`, `prod`, and `preprod`. Each active environment must use its own HCP Terraform workspace and state.
 
 ## What I built
 
@@ -11,50 +11,26 @@ I designed and built a modular AWS platform that deploys a WordPress website and
 - **Security controls:** tier-specific security groups, IMDSv2, Secrets Manager credentials, scoped EC2 roles, KMS encryption, and an optional bastion restricted to administrator CIDRs.
 - **Operations:** reusable Terraform modules, environment-specific variables, health checks, bounded bootstrap retries, and HCP Terraform Cloud remote state.
 
-## Deployment progression: from default to development  
+## Environments and deployment progression
 
-The project was implemented in stages:
+The project began with a base deployment and has since been extended to three active environments:
 
-1. **Initial deployment in the Terraform `default` workspace**
+| Environment | Git branch | HCP Terraform workspace shown in the console | Purpose |
+|---|---|---|---|
+| Development | `dev` | `dev-Terraform-cloud` | Test infrastructure and application changes |
+| Production | `prod` | `prod-Terraform-Cloud` | Production deployment |
+| Preproduction | `preprod` | `preprod-Terraform-cloud` | Validate changes before production |
 
-   The base configuration was applied first using `terraform.tfvars`. This created the default environment's network, RDS and EFS storage, public and private load balancers, launch templates, and application Auto Scaling Groups.
+The base/default deployment was the initial implementation and is not one of the three active environments. The repository also contains `main`, `Test`, and `UAT` branch configurations. They are additional configurations, not part of the three-environment deployment described above. In the current branch configurations, both `main` and `Test` select the HCP Terraform workspace named `cloud-migration`; do not treat them as isolated states until they are assigned distinct workspaces.
 
-2. **Moving to the `dev` workspace**
+Each environment must keep its Terraform state separate. In HCP Terraform, set the VCS branch and working directory (repository root; leave the directory blank) on each workspace. The `.tf` configuration files are stored at the repository root.
 
-   After completing the initial deployment, work moved to an isolated `dev` workspace:
+The checked-in `dev` branch's `terraform.tfvars` currently sets `environment = "default"`. Set the effective value to `dev` in that branch or its HCP Terraform workspace before applying, so AWS resource names and tags identify the development environment.
 
-   ```hcl
-   terraform workspace new dev
-   terraform workspace select dev
-   terraform workspace list
-   ```
-  
-   The development configuration was then applied with both shared and environment-specific values:
+The checked-in environment configuration supplies the environment label and infrastructure values. HCP Terraform workspace variables may override Terraform variables, so review the workspace variables as well as that branch's `terraform.tfvars` before planning.
 
-   ```hcl
-   terraform plan -var-file="terraform.tfvars" -var-file="dev.tfvars"
-   terraform apply -var-file="terraform.tfvars" -var-file="dev.tfvars"
-   ```
+The configuration supports public WordPress and Tooling hostnames through `application_hostnames`. Use distinct Route 53 record names for simultaneously deployed environments. The common `terraform.tfvars` examples use `wordpress.chuksapp.online` and `tooling.chuksapp.online`; reusing those names in multiple workspaces would cause DNS record conflicts. A development naming example is `dev-wordpress.chuksapp.online` and `dev-tooling.chuksapp.online`; choose and configure a separate pair for preproduction.
 
-  ![](images/terraform-tf1.png)
-  ![](images/terraform-tf2.png)
-
-  ![](images/terraform-tf-apply.png)
-
-
-  ![](images/select-dev.png)
-  ![](images/dev-tfvars-plan.png)
-  ![](images/dev-tf-vars-apply.png)
-
-   This created the additional `dev-*` resources shown in the AWS console. The `dev.tfvars` file supplies the development environment name, VPC CIDR override, RDS identifier, KMS alias, and final snapshot identifier.
-
-
-Terraform configures these public hostnames:
-
-| Application | Default environment | Development environment |
-|---|---|---|
-| WordPress | `wordpress.chuksapp.online` | `dev-wordpress.chuksapp.online` |
-| Tooling | `tooling.chuksapp.online` | `dev-tooling.chuksapp.online` |
 
 The WordPress screenshot records the `CHUKS_LEARNING_PLATFORM` site at the time it was captured. The tooling application is deployed as a separate private application tier behind its own internal load balancer.
 
@@ -134,8 +110,7 @@ The WordPress screenshot records the `CHUKS_LEARNING_PLATFORM` site at the time 
 |-- acm.tf                  # ACM certificate and DNS validation
 |-- backends.tf             # HCP Terraform Cloud and provider configuration
 |-- data.tf                 # Amazon Linux AMI and public hosted-zone lookups
-|-- dev.tfvars              # Development environment overrides
-|-- terraform.tfvars        # Common infrastructure values
+|-- terraform.tfvars        # Environment values for the checked-out branch
 |-- variables.tf            # Root input variables
 |-- outputs.tf              # Exported Terraform values
 |-- providers.tf            # AWS provider and default tags
@@ -173,7 +148,7 @@ The default VPC CIDR is `172.16.10.0/24`. Terraform divides it into public subne
 
 The Elastic IP console captures the public addresses used by the environments. The NAT Gateway provides private-subnet instances with outbound internet access without assigning public addresses to application instances.
 
-The Terraform CLI shows the `dev` workspace being selected with `terraform workspace list` and `terraform workspace select dev`. This is the environment used for the development configuration and its `dev-` named AWS resources.
+The Terraform CLI screenshots record an earlier development-workspace workflow. The current branch-specific HCP Terraform backend configuration selects or identifies the workspace; use the branch-to-workspace mapping above for current deployments.
 
 ### Security groups
 
@@ -210,7 +185,7 @@ The RDS module provisions:
 
 ![](images/db.png)
 
-Each environment receives a private MySQL database. The RDS module uses encrypted storage and a customer-managed KMS key; application credentials are stored separately in Secrets Manager.
+Each environment is intended to receive a private MySQL database. Give each independently managed database a unique RDS identifier and KMS alias; the root variable defaults are shared names and can collide across environments. The RDS module uses encrypted storage and a customer-managed KMS key; application credentials are stored separately in Secrets Manager.
 
 ### EFS
 
@@ -238,7 +213,7 @@ The external ALB redirects port 80 traffic to HTTPS. The HTTPS listener uses an 
 
 ![The external and internal Application Load Balancers](images/load-balancers.png)
 
-The screenshot captures the public entry points and private application load balancers for the default and development deployments.
+The screenshot captures public entry points and private application load balancers from an earlier deployment stage; it is not a complete inventory of the current dev, prod, and preprod environments.
 
 ![HTTP target groups connected to the load balancers](images/target-group.png)
 
@@ -254,13 +229,13 @@ Every application tier uses a launch template and an Auto Scaling Group:
 - ELB health checks when attached to a target group
 - 300-second health-check grace period
 
-Capacity is configured per tier with `asg_capacities` in `terraform.tfvars` and can be overridden in an environment file such as `dev.tfvars`. The base example allows up to three WordPress instances and two Tooling and Nginx instances; the development example caps all three tiers at two. Both keep `min_size` and initial `desired_capacity` at one to limit idle cost. Terraform validates that capacities are whole numbers and satisfy `min_size <= desired_capacity <= max_size`.
+Capacity is configured per tier with `asg_capacities` in the checked-out branch's `terraform.tfvars` or the matching HCP Terraform workspace variables. The current baseline allows up to three WordPress instances and two Tooling and Nginx instances; each tier starts with a minimum and desired capacity of one. Terraform validates that capacities are whole numbers and satisfy `min_size <= desired_capacity <= max_size`.
 
-The configured maximum is only a ceiling; it does not launch or charge for extra instances by itself. Target tracking can scale out when average CPU exceeds 60 percent, up to that ceiling. The development ceiling is deliberately lower to control cost. Raising the minimum or desired capacity increases ongoing EC2 cost; a minimum of one is a cost-conscious baseline, not a high-availability setting.
+The configured maximum is only a ceiling; it does not launch or charge for extra instances by itself. Target tracking can scale out when average CPU exceeds 60 percent, up to that ceiling. Raising the minimum or desired capacity increases ongoing EC2 cost; a minimum of one is a cost-conscious baseline, not a high-availability setting. Check the regional EC2 vCPU quota before deploying multiple environments; each default `t3.micro` instance consumes quota.
 
 #### Controlled scaling example
 
-The development WordPress ASG has a maximum of two, so it can be scaled up temporarily without changing infrastructure code. Check the actual ASG name in the console or derive it from the environment and `wordpress_asg_name`, then run:
+The development WordPress ASG can be scaled up temporarily without changing infrastructure code, provided its configured `max_size` is at least two. Check the actual ASG name in the console or derive it from the environment and `wordpress_asg_name`, then run:
 
 ```bash
 ASG_NAME="dev-chuks-wordpress"
@@ -285,6 +260,7 @@ aws autoscaling set-desired-capacity \
 aws autoscaling wait group-in-service --auto-scaling-group-names "$ASG_NAME"
 ```
 
+
 This is an intentional, billable operation; verify EC2 quotas, subnet IP capacity, and application health first. The ASG ignores Terraform drift in `desired_capacity` so CPU policies and manual scaling are not immediately undone by a later apply. The configured desired capacity is used when the ASG is first created; use the AWS API or scaling policies for subsequent runtime capacity changes.
 
 #### Replacement, scalability, and availability
@@ -299,7 +275,9 @@ Launch templates define the AMI, instance type, security groups, metadata settin
 
 ![EC2 instances provisioned across the application tiers](images/ec2.png)
 
-The EC2 screenshot documents the application and bastion instances provisioned across the two environments, including their instance types and Availability Zones.
+The EC2 screenshot documents application and bastion instances from an earlier deployment stage, including their instance types and Availability Zones.
+
+![AWS console showing running EC2 instances in eu-north-1](images/ec22.png)
 
 ![The Auto Scaling Groups maintaining desired capacity](images/asg.png)
 
@@ -318,12 +296,7 @@ You need the following before deploying:
 7. AWS credentials configured for the HCP Terraform workspace(s)
 8. Network access to the AWS region and GitHub scripts needed during bootstrapping
 
-Confirm your AWS identity and region:
 
-```bash
-aws sts get-caller-identity
-aws configure get region
-```
 
 ### Required AWS setup
 
@@ -343,35 +316,45 @@ The project looks up `chuksapp.online` as a public hosted zone. It must already 
 
 #### HCP Terraform Cloud
 
-The root configuration uses the `chuks` HCP Terraform organization and selects workspaces tagged `chuks-aws-platform`. Create or tag the `default` and `dev` workspaces accordingly, and configure AWS credentials for those workspaces before running Terraform.
+The primary deployment workflow is HCP Terraform's VCS-driven workflow. Connect each HCP workspace to this GitHub repository and the matching branch. The Terraform Cloud organization configured in the branches is `Chuks_Tech`; the workspace list screenshot shows the three workspace names above.
 
-Authenticate and migrate existing workspace state to HCP Terraform Cloud:
+![HCP Terraform workspace list showing dev, preprod, and prod workspaces](images/cloud-workspaces.png)
+
+![Development workspace overview showing its connected repository and latest applied run](images/cloud-overview-dev.png)
+
+![HCP Terraform VCS settings connected to the dev branch](images/dev-vcs-setup.png)
+
+![Development workspace run details showing a completed apply](images/dev-run.png)
+
+The screenshots show HCP workspaces named `dev-Terraform-cloud`, `preprod-Terraform-cloud`, and `prod-Terraform-Cloud`; the development VCS settings show the `dev` branch. HCP Terraform is the remote backend for these environments. The former local and S3-backed state workflows are retired; VCS runs use each HCP workspace's connected repository and branch.
+
+The `dev`, `prod`, and `preprod` branch backend selectors target these exact HCP workspace names. Push the corresponding branch updates so HCP VCS runs use the aligned configuration.
+
+The additional `UAT` branch selects `UAT-cloud-migration`. Both `Test` and `main` currently select `cloud-migration`, so those two branches do not have separate state with their present backend configuration. Do not apply both branches as independent environments until their workspaces are separated.
+
+Configure AWS credentials and Terraform variables in each workspace. Set the workspace Terraform working directory to the repository root (leave the field blank); the Terraform files are not in a `preprod/` subdirectory.
+
+For normal changes, push to the environment's connected branch. HCP Terraform checks out the branch, initializes Terraform, creates a plan, and waits for an authorized apply according to workspace settings. Review the selected workspace and plan before applying.
+
+The CLI commands below are optional. `terraform login` and `terraform init` authenticate to and initialize the HCP Terraform backend; they do not configure a local or S3 backend. With HCP remote execution enabled, CLI-triggered plans and applies execute in HCP Terraform. Use the VCS workflow for normal deployments. Run optional CLI commands from the repository root on the intended branch:
 
 ```bash
 terraform login
-terraform init -migrate-state
-terraform workspace list
-terraform workspace select default
-terraform state list
-terraform workspace select dev
+terraform init
+terraform plan
+terraform apply
 terraform state list
 ```
 
-Confirm both workspaces can read their state before planning or applying changes. The migration transfers Terraform state; it does not destroy AWS resources. The first plan detaches the former application bucket resources without deleting them. Existing S3 buckets are retained and no longer managed by this configuration.
+Do not use `terraform workspace select` to switch environments: each branch's `backends.tf` selects or identifies its HCP Terraform workspace. If `terraform init` reports a backend change, confirm the destination workspace before accepting any reconfiguration or state migration.
 
 ## Configuration
 
-The configuration is split across `terraform.tfvars` and `dev.tfvars`.
+Each environment branch has its own `terraform.tfvars`; the HCP Terraform workspace may also provide or override variable values. There is no checked-in `dev.tfvars`.
 
-`terraform.tfvars` contains shared values such as the region, CIDR, subnets, ports, key pair, and load-balancer settings.
+Review at least the environment label, VPC CIDR, RDS identifier, KMS alias, final snapshot identifier, ASG capacities, and public hostnames for the target branch. Names for account-global or hosted-zone resources (including KMS aliases, Secrets Manager secrets, and Route 53 records) must not collide between environments. Use environment-specific values where each environment is intended to own a separate resource.
 
-`dev.tfvars` contains environment-specific values:
-
-- Development environment name
-- Development VPC override
-- Development RDS identifier
-- Development KMS alias
-- Development final snapshot identifier
+The root variable defaults for the RDS identifier (`chuks-db-identifier`), KMS alias (`alias/terraform_key`), and final snapshot (`chuks-db-final-snapshot`) are shared names. Set appropriate per-environment values in each workspace or branch configuration before creating separate databases and keys. For an existing database or key, keep its current identity when importing it; changing identifiers can cause replacement or destroy/recreate plans.
 
 RDS manages its master password in AWS Secrets Manager. Terraform generates separate application passwords and stores them in dedicated WordPress and Tooling Secrets Manager secrets. Keep Terraform state encrypted and restrict access because generated secret values are recorded in state.
 
@@ -387,40 +370,31 @@ keypair             = "YOUR_EC2_KEY_PAIR"
 
 ## Deployment
 
-Initialize Terraform and download the AWS provider and module dependencies:
+For routine updates, commit and push changes to the branch connected to the intended HCP Terraform workspace. HCP Terraform initializes the configuration and queues a plan automatically. Review the workspace, variable values, and plan; apply only after confirming the proposed changes are correct.
+
+For a first deployment, provision the application database accounts before allowing the Auto Scaling Groups to launch instances:
+
+1. In the environment branch, temporarily set each tier's `min_size` and `desired_capacity` to `0` in `asg_capacities` (leave `max_size` at or above the intended later capacity). Push the change and apply the HCP Terraform plan. This creates the network, RDS, EFS, load balancers, and secrets without launching the application instances.
+2. From a host with private RDS network access, copy the three secret ARNs from the selected HCP workspace's **Outputs** page and provision both restricted MySQL accounts:
 
 ```bash
-terraform init
-```
+RDS_MASTER_SECRET_ARN="paste-rds-master-secret-arn"
+WORDPRESS_SECRET_ARN="paste-wordpress-secret-arn"
+TOOLING_SECRET_ARN="paste-tooling-secret-arn"
 
-![Terraform initialization](images/init.png)
-
-Provision the database and application secrets before creating the application Auto Scaling Groups. From the selected environment workspace, first create the networking, security groups, RDS instance, and application secrets:
-
-```bash
-terraform apply -var-file="terraform.tfvars" -var-file="dev.tfvars" \
-  -target=module.Networking \
-  -target=module.Security_group \
-  -target=module.rds \
-  -target=aws_secretsmanager_secret_version.wordpress_db \
-  -target=aws_secretsmanager_secret_version.tooling_db
-```
-
-From a host with private RDS network access, provision both restricted MySQL accounts:
-
-```bash
 bash scripts/provision-db-users.sh \
-  "$(terraform output -raw rds_master_user_secret_arn)" \
-  "$(terraform output -raw wordpress_db_secret_arn)" \
-  "$(terraform output -raw tooling_db_secret_arn)"
+  "$RDS_MASTER_SECRET_ARN" \
+  "$WORDPRESS_SECRET_ARN" \
+  "$TOOLING_SECRET_ARN"
 ```
 
-Then continue with the normal full plan and apply below. Repeat these steps independently for each environment workspace.
+3. Restore the intended nonzero `min_size` and `desired_capacity` in that environment's configuration, push the change, then review and apply the next HCP Terraform plan. Repeat the staged process independently for each environment workspace.
 
-Validate formatting and configuration:
+Validate formatting locally before pushing:
 
 ```bash
-terraform fmt -recursive
+terraform fmt -check -recursive
+terraform init -backend=false
 terraform validate
 ```
 
@@ -428,18 +402,7 @@ terraform validate
 
 ![Terraform formatting and validation output](images/validate.png)
 
-Preview the development infrastructure:
-
-```bash
-terraform plan -var-file="terraform.tfvars" -var-file="dev.tfvars"
-```
-![Terraform development infrastructure plan](images/dev-tfvars-plan.png)
-
-Deploy it:
-
-```bash
-terraform apply -var-file="terraform.tfvars" -var-file="dev.tfvars"
-```
+HCP Terraform runs the actual plan and apply for VCS-driven deployments. Review plans in the selected HCP Terraform workspace before approving an apply.
 
 
 ### Deployment order
@@ -515,7 +478,7 @@ The configured WordPress release is `7.2`, verified against its pinned SHA-256 c
 
 To verify a replacement in the development environment without intentionally taking the application offline:
 
-1. Temporarily set the capacities in `dev.tfvars` as shown, then plan and apply. This temporarily adds one EC2 instance to each application tier and increases cost; restore the original capacities after the test.
+1. Temporarily set the development workspace's `asg_capacities` values as shown, then plan and apply. This temporarily adds one EC2 instance to each application tier and increases cost; restore the original values after the test.
 
    ```hcl
    asg_capacities = {
@@ -571,7 +534,7 @@ To verify a replacement in the development environment without intentionally tak
    sudo rm -f /var/www/html/tooling/html/replacement-check.txt
    ```
 
-   Restore the original `dev.tfvars` capacities and apply. Since the ASGs ignore Terraform drift in `desired_capacity`, explicitly return them to the baseline size from the AWS CLI host:
+   Restore the original development workspace capacities and apply. Since the ASGs ignore Terraform drift in `desired_capacity`, explicitly return them to the baseline size from the AWS CLI host:
 
    ```bash
    aws autoscaling set-desired-capacity --auto-scaling-group-name dev-chuks-wordpress --desired-capacity 1
@@ -584,11 +547,17 @@ This procedure is documented but has not been run against AWS in this session. I
 
 Before deploying the application instances, run the database provisioning script from a host that can reach the private RDS endpoint and has AWS CLI, `jq`, and the MySQL client installed. The operator's AWS identity needs `secretsmanager:GetSecretValue` access to the RDS master secret and both application secrets. The EC2 application roles do not have access to the master secret or to each other's secret.
 
+Copy the output ARNs from the HCP Terraform workspace, then pass them as quoted shell variables:
+
 ```bash
-terraform output -raw rds_master_user_secret_arn
-terraform output -raw wordpress_db_secret_arn
-terraform output -raw tooling_db_secret_arn
-bash scripts/provision-db-users.sh <rds-master-secret-arn> <wordpress-secret-arn> <tooling-secret-arn>
+RDS_MASTER_SECRET_ARN="paste-rds-master-secret-arn"
+WORDPRESS_SECRET_ARN="paste-wordpress-secret-arn"
+TOOLING_SECRET_ARN="paste-tooling-secret-arn"
+
+bash scripts/provision-db-users.sh \
+  "$RDS_MASTER_SECRET_ARN" \
+  "$WORDPRESS_SECRET_ARN" \
+  "$TOOLING_SECRET_ARN"
 ```
 
 The script creates the `wordpress` and `tooling` databases, creates distinct `wordpress_app` and `tooling_app` accounts, and grants each account privileges only on its respective database. Run it again after rotating either application secret so the corresponding MySQL password is updated.
@@ -617,12 +586,15 @@ The ACM module:
 - Creates DNS validation records in Route 53
 - Waits for certificate validation
 
-The hostname values are environment configuration, not Nginx literals. `terraform.tfvars` defines the default names:
+The hostname values are environment configuration, not Nginx literals. Use a distinct pair for each environment so each Route 53 alias points to only that environment's external ALB. A suggested mapping is:
 
-- `wordpress.chuksapp.online`
-- `tooling.chuksapp.online`
+| Environment | WordPress hostname | Tooling hostname |
+|---|---|---|
+| `dev` | `dev-wordpress.chuksapp.online` | `dev-tooling.chuksapp.online` |
+| `prod` | `wordpress.chuksapp.online` | `tooling.chuksapp.online` |
+| `preprod` | `preprod-wordpress.chuksapp.online` | `preprod-tooling.chuksapp.online` |
 
-`dev.tfvars` overrides them with `dev-wordpress.chuksapp.online` and `dev-tooling.chuksapp.online`. For each environment, Route 53 creates both aliases to that environment's external ALB, and the wildcard ACM certificate covers both names.
+The committed `prod` and `preprod` variable files currently contain the same default hostnames. If those values are not already overridden in HCP Terraform, assign unique `application_hostnames` to preproduction before applying; otherwise the environments will contend for the same Route 53 records. The wildcard ACM certificate covers these subdomains.
 
 The Nginx bootstrap receives those same hostname values. Its WordPress virtual host proxies to the WordPress internal ALB, and its Tooling virtual host proxies to the Tooling internal ALB. The internal ALBs remain private and are addressed by their DNS names from Nginx; they do not get the public application records.
 
@@ -630,31 +602,35 @@ The external ALB terminates TLS and sets `X-Forwarded-Proto` from the client con
 
 TLS terminates at the internet-facing ALB. The ALB-to-Nginx and Nginx-to-internal-ALB-to-application connections remain HTTP inside the VPC; preserving the external scheme does not encrypt those internal hops.
 
-After applying both environments, verify each application independently over HTTPS:
+After configuring and applying all three environments, verify each application independently over HTTPS. Adjust the hostnames first if the HCP Terraform workspace values differ from the suggested mapping:
 
 ```bash
 set -e
 for url in \
+  https://dev-wordpress.chuksapp.online/ \
+  https://dev-tooling.chuksapp.online/login.php \
   https://wordpress.chuksapp.online/ \
   https://tooling.chuksapp.online/login.php \
-  https://dev-wordpress.chuksapp.online/ \
-  https://dev-tooling.chuksapp.online/login.php
+  https://preprod-wordpress.chuksapp.online/ \
+  https://preprod-tooling.chuksapp.online/login.php
 do
   curl --fail --silent --show-error --location --max-time 30 \
     --output /dev/null --write-out '%{http_code} %{url_effective}\n' "$url"
 done
 ```
 
-Each request should finish with an HTTP 200 response at the matching hostname. This confirms DNS, TLS, Nginx host routing, and the correct internal ALB are aligned for both applications in both environments.
+Each request should finish with an HTTP 200 response at the matching hostname. This confirms DNS, TLS, Nginx host routing, and the correct internal ALB are aligned for both applications in all three environments.
 
 Verify that clear-text requests are redirected to HTTPS and that the Tooling session cookie is secure:
 
 ```bash
 for host in \
+  dev-wordpress.chuksapp.online \
+  dev-tooling.chuksapp.online \
   wordpress.chuksapp.online \
   tooling.chuksapp.online \
-  dev-wordpress.chuksapp.online \
-  dev-tooling.chuksapp.online
+  preprod-wordpress.chuksapp.online \
+  preprod-tooling.chuksapp.online
 do
   curl --silent --show-error --output /dev/null \
     --write-out "$host %{http_code} %{redirect_url}\n" "http://$host/"
@@ -664,6 +640,8 @@ curl --silent --show-error --dump-header - --output /dev/null \
   https://tooling.chuksapp.online/login.php | grep -i '^set-cookie:.*secure'
 curl --silent --show-error --dump-header - --output /dev/null \
   https://dev-tooling.chuksapp.online/login.php | grep -i '^set-cookie:.*secure'
+curl --silent --show-error --dump-header - --output /dev/null \
+  https://preprod-tooling.chuksapp.online/login.php | grep -i '^set-cookie:.*secure'
 ```
 
 The HTTP checks should report a 301 redirect whose destination uses `https://`. The cookie checks should show the `Secure` attribute. The HTTPS request loop above follows redirects and fails on HTTP errors or redirect loops.
@@ -672,7 +650,9 @@ The HTTP checks should report a 301 redirect whose destination uses `https://`. 
 
 Terraform state is stored remotely in HCP Terraform Cloud. Workspace access controls and HCP Terraform's state management replace the S3 state bucket and S3 locking configuration. State can contain sensitive values, so restrict HCP organization and workspace access.
 
-The former application-bucket resources are detached from Terraform state with `destroy = false`; they remain in AWS and are not deleted. The retired state-bucket configuration has also been removed from the repository, but its AWS bucket is left untouched.
+The former application-bucket resources are no longer declared as normal managed resources. Their `removed` blocks are branch-specific: production retains them with `destroy = false`, while the current preproduction branch uses `destroy = true`, which permits Terraform to delete them. Review the selected branch's plan and `removed` blocks before applying. The retired state-bucket configuration has also been removed from the repository; its AWS bucket is left untouched.
+
+When importing existing AWS resources, put the import blocks in the environment branch and workspace that own those resources. Review the import plan for configuration drift before applying. Do not import the same KMS alias, Secrets Manager secrets, or Route 53 records into multiple environment states unless they are intentionally shared. HCP VCS runs only see files committed and pushed to the connected branch.
 
 Useful state commands:
 
@@ -720,10 +700,10 @@ Use these additional AWS and browser checks after deployment:
 Destroy the development environment when it is no longer needed:
 
 ```bash
-terraform destroy -var-file="terraform.tfvars" -var-file="dev.tfvars"
+terraform destroy
 ```
 
-Before destroying, review the plan and consider that RDS:
+Run this only after confirming the selected HCP Terraform workspace is the development workspace. Never destroy `prod` or `preprod` as part of routine cleanup. Before destroying, review the plan and consider that RDS:
 
 - Has `deletion_protection = false`
 - Creates a final snapshot when deleted
@@ -747,7 +727,9 @@ Terraform state remains in HCP Terraform Cloud when an application environment i
 
 ### HCP Terraform workspace cannot be selected
 
-Confirm that the workspace exists in the `chuks` organization and has the `chuks-aws-platform` tag configured in `backends.tf`. Also confirm that Terraform CLI is authenticated with `terraform login`.
+Confirm that the workspace exists in the `Chuks_Tech` organization and matches the selector in the checked-out branch's `backends.tf`. Also confirm that Terraform CLI is authenticated with `terraform login`.
+
+If a run reports `No Terraform configuration files found` and mentions a missing `config/preprod` directory, set the HCP Terraform workspace's Terraform working directory to the repository root (blank). The `.tf` files are at the root, not in a `preprod/` directory.
 
 ### Route 53 hosted zone not found
 
@@ -780,6 +762,14 @@ Confirm:
 - The RDS endpoint and port are passed by Terraform
 - The RDS username and password are correct
 - Private DNS and routing are available
+
+### Auto Scaling Groups cannot launch instances
+
+If AWS reports that the requested vCPU count exceeds the regional limit, inspect the account's EC2 On-Demand Standard vCPU quota in the selected region and the vCPU usage of existing environments. Each default `t3.micro` consumes two vCPUs. Request a quota increase through **Service Quotas → Amazon EC2** or reduce the nonproduction ASG capacities; do not terminate production instances just to free quota.
+
+### Existing AWS resources conflict with Terraform
+
+Use an import block with the correct AWS identifier in the environment branch and workspace that owns the resource. Review the import plan and check for configuration drift before applying. Restore a Secrets Manager secret that is scheduled for deletion before managing it. Review planned secret-version changes carefully because writing a new version can rotate application credentials.
 
 ## Learning outcomes
 
